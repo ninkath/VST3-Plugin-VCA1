@@ -1,0 +1,35 @@
+name: Build VCA1 Guitar, Bass and Drums for Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Configure (downloads JUCE)
+        run: cmake -B build -A x64
+
+      - name: Build all three VST3s and standalone apps
+        run: cmake --build build --config Release --target VCA1Guitar_VST3 VCA1Guitar_Standalone VCA1Bass_VST3 VCA1Bass_Standalone VCA1Drums_VST3 VCA1Drums_Standalone --parallel
+
+      - name: Collect the finished plugins in one folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/VST3, dist/Standalone | Out-Null
+          foreach ($p in 'VCA1Guitar','VCA1Bass','VCA1Drums') {
+            Copy-Item -Recurse "build/${p}_artefacts/Release/VST3/*" dist/VST3/
+            Copy-Item "build/${p}_artefacts/Release/Standalone/*.exe" dist/Standalone/
+          }
+
+      - name: Upload the finished plugins
+        uses: actions/upload-artifact@v7
+        with:
+          name: VCA1-Windows
+          path: dist/
+          if-no-files-found: error
